@@ -90,11 +90,16 @@ details{font-size:13px;color:var(--dim)}summary{color:#f2d9b9}details ul{padding
 .shop-note{margin:0 0 10px}.shop-notice{min-height:23px;margin-top:9px;color:var(--gold);font-size:13px}
 @media(max-width:440px){.shop-dialog{padding:13px}.shop-card{grid-template-columns:34px 1fr;gap:6px 9px}.shop-card button{grid-column:2;justify-self:start}}
 
+
+.game-home{position:absolute;top:12px;right:12px;display:inline-flex;align-items:center;min-height:40px;padding:5px 12px;border:1px solid #a97548;border-radius:8px;background:#2a1913ef;color:var(--cream);text-decoration:none;font-size:13px;font-weight:700}
+.game-home:hover{background:#552f20}
+.game-home:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+@media(max-width:760px){.game-home{top:5px;right:6px;min-height:34px;padding:3px 7px;font-size:11px}}
 </style>
 </head>
 <body>
 <main class="shell">
-<header><div><h1><span>みかん居酒屋</span>お椀でチンチロ</h1><p>親のもみちかんと、サイコロ三つで勝負。</p></div></header>
+<header><div><h1><span>みかん居酒屋</span>お椀でチンチロ</h1><p>親のもみちかんと、サイコロ三つで勝負。</p></div><a class="game-home" href="./">ゲーム一覧</a></header>
 <div class="grid">
 <section class="stage" aria-label="サイコロのお椀">
 <div class="scene"><canvas id="board" width="760" height="540" aria-label="3Dのサイコロとお椀"></canvas><div class="stage-top">
