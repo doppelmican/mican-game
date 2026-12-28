@@ -151,7 +151,7 @@ details{font-size:13px;color:var(--dim)}summary{color:#f2d9b9}details ul{padding
     <button type="button" data-shop-type="dice" aria-pressed="false">サイコロ</button>
     <button type="button" data-shop-type="trick" aria-pressed="false">イカサマ賽</button>
   </div>
-  <p class="shop-note">お茶碗とサイコロは着せ替え用。イカサマ賽は使うたびに1個消費します。</p>
+  <p class="shop-note">お茶碗とサイコロは着せ替え用。イカサマ賽は購入した個数まで、何度でも使えます。</p>
   <ul id="shopItems" class="shop-items"></ul><p id="shopNotice" class="shop-notice" role="status"></p>
 </dialog>
 
@@ -633,7 +633,7 @@ function schedule(action,delay){
 function toss(power,aim,tricks=regularDice){
   dice=launch(power,aim,tricks);
   const trickNames=tricks.filter(Boolean).map(id=>products[id].name);state='rolling';clock=0;accumulator=0;
-  message(side==='house'?'もみちかんの投球':'サイコロを投げました',side==='house'?'もみちかん「せーのっ」':trickNames.length?'使用した賽　'+trickNames.join('、'):'出目がそろうまで、お椀に注目。');
+  message(side==='house'?'もみちかんの投球':'サイコロを投げました',side==='house'?'もみちかん「せーのっ」':trickNames.length?'装備中の賽　'+trickNames.join('、'):'出目がそろうまで、お椀に注目。');
   ui();
 }
 function gauge(now){
@@ -655,13 +655,12 @@ function release(input,cancel=false){
   if(mode==='online'){submitOnlineThrow(lastPower,shownAim);return;}
   if(picks.house){tries={player:0,house:0};picks={player:null,house:null};}
   if(mode==='match'&&!activeBet)activeBet=selectedBet;
+  const available={...progress.stock};
   const tricks=mode==='match'?selectedTricks.map(id=>{
-    if(!id||progress.stock[id]<1)return '';
-    progress.stock[id]--;
+    if(!id||available[id]<1)return '';
+    available[id]--;
     return id;
   }):regularDice;
-  selectedTricks=[...regularDice];
-  if(tricks.some(Boolean))saveProgress();
   toss(lastPower,shownAim,tricks);
 }
 function describe(result){
@@ -819,7 +818,7 @@ function refreshTricks(){
   }
   const count=selectedTricks.filter(Boolean).length;
   el('trickHint').textContent=mode!=='match'?'イカサマ賽はCPU対戦で使えます。':
-    count?'次の一投で '+count+' 個消費します。':'普通の賽とイカサマ賽を3個それぞれ選べます。';
+    count?'イカサマ賽を '+count+' 個装備中。何度でも使えます。':'普通の賽とイカサマ賽を3個それぞれ選べます。';
 }
 function openShop(type){
   if(state!=='idle'||activeBet||shopDialog.open)return;
