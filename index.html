@@ -41,6 +41,12 @@ h3{font-size:clamp(26px,3.4vw,39px);line-height:1.2}
   .art{min-height:0;height:auto;aspect-ratio:2.15;max-height:245px}.card-body{padding:17px 16px 19px}
   .game-description{font-size:14px;margin-top:8px}.features{margin:12px 0 14px}.play{width:100%}
 }
+
+.order-art{display:grid;place-items:center;min-height:250px;background:radial-gradient(ellipse at 49% 49%,#84502d,#362016 72%);overflow:hidden}
+.visual-ticket{width:min(66%,300px);padding:16px;text-align:center;color:#513017;background:#f6dfb7;border:1px solid #d1a36f;border-radius:9px;box-shadow:8px 10px 0 #160b0852;transform:rotate(-5deg)}
+.visual-ticket span{display:block;border-bottom:1px dashed #987449;padding-bottom:5px;font-size:15px;font-weight:750;letter-spacing:.12em}
+.visual-ticket div{padding-top:6px;font-size:clamp(22px,5vw,42px)}
+@media(max-width:720px){.order-art{min-height:0;aspect-ratio:2.15}.visual-ticket{padding:9px 12px}}
 </style>
 </head>
 <body>
@@ -61,6 +67,16 @@ h3{font-size:clamp(26px,3.4vw,39px);line-height:1.2}
           <p class="game-description">力加減を決めて、サイコロ3個をお茶碗へ。親のもみちかんと、みかんコインで勝負しよう。</p>
           <ul class="features"><li>CPU対戦</li><li>練習モード</li></ul>
           <a class="play" href="./chinchiro.html">チンチロで遊ぶ <span aria-hidden="true">→</span></a>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="order-art" aria-hidden="true"><div class="visual-ticket"><span>ご注文</span><div>🍙　🍊　🥟</div></div></div>
+        <div class="card-body">
+          <h3>みかん居酒屋の注文ラッシュ</h3>
+          <p class="game-description">伝票が消える前に注文を覚え、料理を順番に出そう。友達と同じ注文で早押し対戦もできます。</p>
+          <ul class="features"><li>ひとりで遊ぶ</li><li>オンライン最大4人</li></ul>
+          <a class="play" href="./order-rush.html">注文ラッシュで遊ぶ <span aria-hidden="true">→</span></a>
         </div>
       </article>
     </div>
