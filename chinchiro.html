@@ -283,6 +283,14 @@ function bowlContacts(d){
     d.p[1]+=Math.min(.11,adjust*.71);
     d.w=scale(d.w,1-dt*2.4);
     d.v=scale(d.v,1-dt*.78);
+    // Add rolling resistance only near rest, without damping the rebound.
+    const rolling=!hit&&Math.abs(d.v[1])<.36&&Math.hypot(d.v[0],d.v[2])<1.05;
+    if(rolling){
+      const drag=1-dt*.76;
+      d.v[0]*=drag;
+      d.v[2]*=drag;
+      d.w=scale(d.w,1-dt*1.10);
+    }
   }
   return hit;
 }
