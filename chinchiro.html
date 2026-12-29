@@ -134,6 +134,13 @@ details{font-size:13px;color:var(--dim)}summary{color:#f2d9b9}details ul{padding
   .stage-bottom{left:5px;right:5px;bottom:5px;grid-template-columns:minmax(67px,1fr) minmax(0,3fr) minmax(max-content,1fr);gap:4px}
   .stage-actions button{min-height:26px}
 }
+.collection-roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:5px;padding:0;list-style:none}
+.collection-roles li{border:1px solid var(--line);border-radius:6px;padding:4px 6px;color:var(--dim);font-size:13px}
+.collection-roles .collected{color:#ffe4b3;border-color:#c29158;background:#5a3623}
+#collectionOpen{border:1px solid #98623e;border-radius:7px;padding:4px 8px}
+#throwStyle{font-size:16px;padding:4px 7px}
+.room-option{display:flex;justify-content:flex-start;align-items:center;gap:6px}
+#roomFormat{font-size:16px}
 </style>
 </head>
 <body>
@@ -160,6 +167,7 @@ details{font-size:13px;color:var(--dim)}summary{color:#f2d9b9}details ul{padding
 </div>
 <div class="stage-info"><span id="zoom" class="zoom-note" hidden>最後の1個</span><span id="turn">あなたの番</span><button id="cameraReset" type="button" title="ドラッグで視点を変更できます">視点リセット</button></div></div></div>
 <div class="throw-panel" aria-label="投球操作">
+<label for="throwStyle">投げ方</label><select id="throwStyle" class="trick-select"><option value="normal">ふつうに投げる</option><option value="low">低く転がす</option><option value="high">高く放る</option></select>
 <button id="throw" class="throw">長押しして振る</button>
 <p id="help" class="help">ボタンかスペースキーを押して、離すと投げます。</p>
 </div>
@@ -168,13 +176,19 @@ details{font-size:13px;color:var(--dim)}summary{color:#f2d9b9}details ul{padding
 <section class="controls" aria-label="投げ方と対戦">
 <div class="tabs" aria-label="ゲームモード"><button id="match" aria-pressed="true">対CPU</button><button id="practice" aria-pressed="false">練習</button><button id="online" aria-pressed="false" aria-haspopup="dialog">オンライン</button></div>
 <div class="score"><span><strong id="coins">2</strong> <span id="coinLabel">みかんコイン</span></span><span id="opponent">1勝負 1コイン</span></div>
-<div class="utility"><details><summary>役とルール</summary>
+<div class="utility"><button id="collectionOpen" type="button" aria-haspopup="dialog">役コレクション</button><details><summary>役とルール</summary>
 <ul><li>強い順にピンゾロ、ほかのゾロ目（6から2）、シゴロ、6の目〜1の目、目なし、ヒフミ、ションベン。</li><li>2個が同じなら、残り1個が目。目なしは3投まで振り直し。</li><li>お椀の外に出たらションベン。判定が難しいときは投数を使わず振り直し。</li><li>対戦は1枚から所持コインまで賭けられます。勝てば賭けた枚数が増え、負ければその枚数が減ります。同じ役は引き分けです。</li>
 <li>ピンゾロで勝つと5倍、ほかのゾロ目は3倍、シゴロは2倍。ヒフミで負けると2倍で、勝ち役の倍率があれば掛け合わせます。</li>
 <li>コインの増減はレート×倍率。支払いは所持コインまでです。</li></ul></details></div>
 </section>
 </div>
 
+<dialog id="collectionDialog" class="shop-dialog" aria-labelledby="collectionTitle">
+<div class="shop-title"><h2 id="collectionTitle">役コレクション</h2><button id="collectionClose" class="shop-close" type="button">閉じる</button></div>
+<p class="shop-note">CPU対戦で自分が出して確定した役を記録します。</p>
+<p id="collectionCount"></p><ul id="collectionRoles" class="collection-roles"></ul>
+<h3>コレクション報酬</h3><ul id="collectionRewards"></ul>
+</dialog>
 <dialog id="betDialog" class="shop-dialog bet-dialog" aria-labelledby="betTitle">
 <div class="shop-title"><h2 id="betTitle">レート変更</h2><button id="betClose" class="shop-close" type="button" autofocus>完了</button></div>
 <p id="betBalance" class="shop-note"></p>
@@ -202,8 +216,10 @@ details{font-size:13px;color:var(--dim)}summary{color:#f2d9b9}details ul{padding
 
 <dialog id="roomDialog" class="shop-dialog" aria-labelledby="roomTitle">
   <div class="shop-title"><h2 id="roomTitle">オンライン対戦</h2><button id="roomClose" class="shop-close">閉じる</button></div>
-  <p class="shop-note">2〜4人で順番に振り、一番強い役を出した人が勝ちです。普通の賽を使います。</p>
+  <p class="shop-note">2〜4人で対戦できます。親交代3周戦では、親と子の勝負を1人ずつ行い、勝った人が1点を取ります。</p>
   <div id="roomSetup">
+    <label for="roomFormat">対戦形式</label><select id="roomFormat" class="trick-select"><option value="rotation">親交代・3周戦</option><option value="single">1ラウンド対戦</option></select>
+    <label class="room-option"><input type="checkbox" id="roomTricks">イカサマ賽あり</label>
     <button id="roomCreate" class="shop-close" type="button">部屋を作る</button>
     <form id="roomJoin">
       <label for="roomCode">招待リンクまたは部屋コード</label>
@@ -214,7 +230,7 @@ details{font-size:13px;color:var(--dim)}summary{color:#f2d9b9}details ul{padding
   <div id="roomInvite" hidden>
     <label for="roomLink">招待リンク</label>
     <div class="room-row"><input id="roomLink" readonly><button id="roomCopy" class="shop-close" type="button">コピー</button></div>
-    <ul id="roomMembers"></ul>
+    <p id="roomRules" class="shop-note"></p><ul id="roomMembers"></ul>
     <button id="roomStart" class="shop-close" type="button">対戦を開始</button>
   </div>
   <p id="roomStatus" class="shop-notice" role="status"></p>
@@ -229,11 +245,13 @@ details{font-size:13px;color:var(--dim)}summary{color:#f2d9b9}details ul{padding
 const palette={
   bowl:{
     teal:{body:['#335458','#88a9a2','#537e80','#223a43'],foot:'#334745',edge:'#395a5c',rim:'#fae7bd',shade:[151,111,73],light:[237,211,161]},
+    sunrise:{body:['#733634','#d98678','#af5352','#512b37'],foot:'#613844',edge:'#8a5559',rim:'#ffe7ce',shade:[150,93,93],light:[244,205,190]},
     orange:{body:['#8c3528','#e79155','#be562f','#62231f'],foot:'#6c3627',edge:'#874630',rim:'#ffe2a0',shade:[159,99,56],light:[248,216,165]},
     night:{body:['#263a56','#6586b1','#384e77','#182238'],foot:'#26344e',edge:'#344665',rim:'#e8dbbc',shade:[123,115,105],light:[225,218,189]}
   },
   dice:{
     ivory:{shade:[130,105,83],light:[255,247,225],pip:'#2b221b',one:'#a93426'},
+    pearl:{shade:[87,91,141],light:[217,224,255],pip:'#303367',one:'#8c3260'},
     citrus:{shade:[163,85,28],light:[255,195,105],pip:'#482516',one:'#922b20'},
     jade:{shade:[69,108,81],light:[193,242,186],pip:'#203a29',one:'#a32b25'},
     trick:{shade:[125,73,116],light:[247,197,239],pip:'#3c2144',one:'#a3293b'}
@@ -246,11 +264,19 @@ const catalog=[
   {id:'ivory',type:'dice',name:'白のサイコロ',price:0,swatch:'#fff0d2'},
   {id:'citrus',type:'dice',name:'みかん色のサイコロ',price:12,swatch:'#ffc369'},
   {id:'jade',type:'dice',name:'若葉色のサイコロ',price:18,swatch:'#bbeca8'},
+  {id:'sunrise',type:'bowl',name:'朝焼けのお茶碗',price:null,swatch:'#d98678'},
+  {id:'pearl',type:'dice',name:'月白のサイコロ',price:null,swatch:'#d9e0ff'},
   {id:'low',type:'trick',name:'1・2・3賽',price:4,swatch:'#e9b8ea',detail:'どの面が上を向いても、1・2・3のいずれか。'},
   {id:'high',type:'trick',name:'4・5・6賽',price:14,swatch:'#e9b8ea',detail:'どの面が上を向いても、4・5・6のいずれか。'},
   {id:'weighted',type:'trick',name:'六寄せのイカサマ賽',price:10,swatch:'#e9b8ea',detail:'重心が偏っていて、6の面が上を向きやすい。'}
 ];
 const products=Object.fromEntries(catalog.map(item=>[item.id,item]));
+const roleNames=['ピンゾロ',...[2,3,4,5,6].map(n=>n+'のゾロ目'),'シゴロ',
+  ...[1,2,3,4,5,6].map(n=>n+'の目'),'ヒフミ','目なし','ションベン'];
+const collectionRewards=[
+  {id:'sunrise',roles:[1,2,3,4,5,6].map(n=>n+'の目'),help:'1〜6の目をすべて記録する'},
+  {id:'pearl',roles:['ピンゾロ','シゴロ','ヒフミ'],help:'ピンゾロ・シゴロ・ヒフミを記録する'}
+];
 const trickProducts=catalog.filter(item=>item.type==='trick');
 const regularDice=Object.freeze(['','','']);
 const faceLabels={low:[1,2,3,3,2,1],high:[4,5,6,6,5,4]};
@@ -275,13 +301,23 @@ function loadProgress(){
     if(owned.has(id)&&products[id]?.type===type)equipped[type]=id;
   }
   const stock=Object.fromEntries(trickProducts.map(x=>[x.id,count(saved.stock?.[x.id])]));
-  return {coins:count(saved.coins,legacy!==null?count(Number(legacy),startingCoins):startingCoins),owned,equipped,stock};
+  const roles=Array.isArray(saved.roles)?[...new Set(saved.roles.filter(name=>roleNames.includes(name)))]:[];
+  return {coins:count(saved.coins,legacy!==null?count(Number(legacy),startingCoins):startingCoins),owned,equipped,stock,roles};
 }
 const progress=loadProgress();
 let selectedTricks=[...regularDice];
 let shopType='bowl';
 function saveProgress(){
   try{localStorage.setItem(saveKey,JSON.stringify({...progress,owned:[...progress.owned]}));}catch{}
+}
+function recordRole(result){
+  if(!roleNames.includes(result.name)||progress.roles.includes(result.name))return '';
+  progress.roles.push(result.name);
+  const earned=collectionRewards.filter(reward=>!progress.owned.has(reward.id)&&
+    reward.roles.every(role=>progress.roles.includes(role)));
+  for(const reward of earned)progress.owned.add(reward.id);
+  saveProgress();
+  return earned.length?' ／ 解放 '+earned.map(reward=>products[reward.id].name).join('、'):' ／ コレクションに登録';
 }
 function changeCoins(amount){progress.coins=Math.max(0,progress.coins+amount);saveProgress();}
 
@@ -398,12 +434,14 @@ function diceContact(a,b){
   return hit?.8:0;
 }
 function massOffset(d){return d.trick==='weighted'?rotate(d.q,V(0,.079,0)):V();}
-function launch(power,aim,tricks=regularDice,random=Math.random){
+const throwStyles={normal:{lift:0,arc:0},low:{lift:-.50,arc:-.60},high:{lift:.40,arc:1.40}};
+function launch(power,aim,tricks=regularDice,random=Math.random,style='normal'){
+  const {lift,arc}=throwStyles[style]||throwStyles.normal;
   const rand=(a,b)=>a+(b-a)*random();
   const adjusted=power/100;
   return [-1,0,1].map(i=>({
-    p:V(i*.46+rand(-.025,.025),1.45+adjusted*.49+rand(0,.17),1.1+rand(-.09,.17)),
-    v:V(aim*(.28+adjusted*1.6)+rand(-.39,.39),.37+1.8*adjusted+rand(-.46,.46),-1.03-adjusted**1.5*4.55+rand(-.48,.48)),
+    p:V(i*.46+rand(-.025,.025),1.45+adjusted*.49+rand(0,.17)+lift,1.1+rand(-.09,.17)),
+    v:V(aim*(.28+adjusted*1.6)+rand(-.39,.39), .37+1.8*adjusted+rand(-.46,.46)+arc,-1.03-adjusted**1.5*4.55+rand(-.48,.48)),
     w:scale(V(rand(-8,8),rand(-8,8),rand(-8,8)),1+adjusted*.36),
     q:normal(Array.from({length:4},()=>rand(-1,1))),out:false,quiet:0,trick:tricks[i+1]
   }));
@@ -678,6 +716,8 @@ function message(title,body,reaction=''){
 }
 function ui(){
   refreshBet();
+  el('collectionOpen').disabled=state!=='idle';
+  el('throwStyle').disabled=state!=='idle'||(mode==='online'&&!onlineTurn());
   el('shopOpen').disabled=state!=='idle'||Boolean(activeBet);
   el('diceOpen').disabled=state!=='idle';
   el('diceStyle').disabled=Boolean(activeBet);
@@ -694,7 +734,7 @@ function ui(){
   el('practice').setAttribute('aria-pressed',String(mode==='practice'));
   el('coins').textContent=mode==='online'?roomMembers().length+' / '+roomLimit:mode==='practice'?'∞':progress.coins;
   el('coinLabel').textContent=mode==='online'?'人':mode==='practice'?'練習投球':'みかんコイン';
-  el('opponent').textContent=mode==='online'?(session.snapshot.round?'第 '+session.snapshot.round+' ラウンド':'参加者待ち'):mode==='practice'?'コイン消費なし':
+  el('opponent').textContent=mode==='online'?onlineStatus():mode==='practice'?'コイン消費なし':
     picks.house?'親 '+picks.house.name+' / あなた '+picks.player.name:
     picks.player?'あなた '+picks.player.name:'1勝負 '+(activeBet||selectedBet)+'コイン';
   el('turn').textContent=mode==='online'?(onlineTurn()?'あなたの番':'オンライン'):mode==='practice'?'練習':side==='house'?'親・もみちかん':'あなたの番';
@@ -713,8 +753,8 @@ function setAim(){
 function schedule(action,delay){
   state='pause';pending=action;resumeAt=performance.now()+delay;ui();
 }
-function toss(power,aim,tricks=regularDice){
-  dice=launch(power,aim,tricks);
+function toss(power,aim,tricks=regularDice,style='normal'){
+  dice=launch(power,aim,tricks,Math.random,style);
   const trickNames=tricks.filter(Boolean).map(id=>products[id].name);state='rolling';clock=0;accumulator=0;
   message(side==='house'?'もみちかんの投球':'サイコロを投げました',side==='house'?'もみちかん「せーのっ」':trickNames.length?'装備中の賽　'+trickNames.join('、'):'出目がそろうまで、お椀に注目。');
   ui();
@@ -730,7 +770,7 @@ function gauge(now){
   return 100*(1-Math.abs(1-(phase%2)));
 }
 function begin(input){
-  if(state!=='idle'||shopDialog.open||diceDialog.open||roomDialog.open||betDialog.open||(session&&!session.ready)||
+  if(state!=='idle'||shopDialog.open||diceDialog.open||roomDialog.open||betDialog.open||el('collectionDialog').open||(session&&!session.ready)||
     (mode==='match'&&progress.coins<1)||(mode==='online'&&!onlineTurn()))return false;
   if(mode==='match'&&!activeBet)updateBetFromInput();
   enableAudio();held=input;chargeAt=performance.now();rate=chooseGaugeRate();
@@ -741,16 +781,18 @@ function release(input,cancel=false){
   held=null;
   if(cancel){state='idle';ui();return;}
   lastPower=Math.round(gauge(performance.now()));
-  if(mode==='online'){submitOnlineThrow(lastPower,shownAim);return;}
+  const style=el('throwStyle').value;
+  if(mode==='online'){submitOnlineThrow(lastPower,shownAim,style);return;}
   if(picks.house){tries={player:0,house:0};picks={player:null,house:null};}
   if(mode==='match'&&!activeBet)activeBet=selectedBet;
+  toss(lastPower,shownAim,mode==='match'?equippedTricks():regularDice,style);
+}
+function equippedTricks(){
   const available={...progress.stock};
-  const tricks=mode==='match'?selectedTricks.map(id=>{
-    if(!id||available[id]<1)return '';
-    available[id]--;
-    return id;
-  }):regularDice;
-  toss(lastPower,shownAim,tricks);
+  return selectedTricks.map(id=>{
+    if(!Object.hasOwn(available,id)||available[id]<1)return '';
+    available[id]--;return id;
+  });
 }
 function describe(result){
   return result.roll.length?'出目 '+result.roll.join('・'):'';
@@ -784,7 +826,8 @@ function finish(result){
   }
   picks[side]=result;
   if(player){
-    message(result.name,(rolled?rolled+' ／ ':'')+'続いて、親のもみちかんの番。',result.rank>=9?'happy':result.rank<2?'surprise':'');
+    const earned=recordRole(result);
+    message(result.name,(rolled?rolled+' ／ ':'')+'続いて、親のもみちかんの番。'+earned,result.rank>=9?'happy':result.rank<2?'surprise':'');
     schedule(houseRoll,1350);return;
   }
   const bet=activeBet;
@@ -858,9 +901,11 @@ function refreshShop(){
     label.append(detail);
     const button=document.createElement('button');
     button.type='button';button.dataset.item=item.id;
-    const affordable=progress.coins>=item.price;
+    const reward=item.price===null;
+    const affordable=!reward&&progress.coins>=item.price;
+    if(reward&&!owned)detail.textContent='役コレクション報酬';
     button.disabled=equipped||(!owned&&!affordable);
-    button.textContent=equipped?'装備中':owned?'装備':affordable?item.price+' コインで購入':'コイン不足';
+    button.textContent=equipped?'装備中':owned?'装備':reward?'未解放':affordable?item.price+' コインで購入':'コイン不足';
     button.setAttribute('aria-label',item.name+' '+button.textContent);
     button.onclick=()=>buyOrEquip(item);
     card.append(sample,label,button);list.append(card);
@@ -876,7 +921,7 @@ function buyOrEquip(item){
     progress.equipped[item.type]=item.id;
     el('shopNotice').textContent=item.name+'を装備しました。';
   }else{
-    if(progress.coins<item.price)return;
+    if(item.price===null||progress.coins<item.price)return;
     progress.coins-=item.price;
     if(item.type==='trick'){
       progress.stock[item.id]++;
@@ -906,6 +951,7 @@ const trickSlots=regularDice.map((_,index)=>{
   slot.append(label,select);el('trickSlots').append(slot);
   return select;
 });
+function canChooseTricks(){return mode==='match'||(mode==='online'&&session?.snapshot.allowTricks);}
 function refreshTricks(){
   for(const [index,select] of trickSlots.entries()){
     for(const item of trickProducts){
@@ -914,11 +960,11 @@ function refreshTricks(){
       option.disabled=progress.stock[item.id]<=reserved;
       option.textContent=item.name+(option.disabled?'（在庫なし）':'');
     }
-    select.disabled=mode!=='match'||state!=='idle';
+    select.disabled=!canChooseTricks()||state!=='idle';
     select.value=selectedTricks[index];
   }
   const count=selectedTricks.filter(Boolean).length;
-  el('trickHint').textContent=mode!=='match'?'イカサマ賽はCPU対戦で使えます。':
+  el('trickHint').textContent=!canChooseTricks()?'CPU対戦、またはイカサマ賽ありの部屋で使えます。':
     count?'イカサマ賽を '+count+' 個装備中。何度でも使えます。':'普通の賽とイカサマ賽を3個それぞれ選べます。';
 }
 function openShop(type){
@@ -965,6 +1011,22 @@ cv.addEventListener('keydown',event=>{
   event.preventDefault();turnView(...shift);
 });
 el('cameraReset').onclick=()=>{Object.assign(orbit,defaultOrbit);camera=0;};
+el('collectionOpen').onclick=()=>{
+  el('collectionCount').textContent=progress.roles.length+' / '+roleNames.length+'種類';
+  el('collectionRoles').replaceChildren(...roleNames.map(role=>{
+    const li=document.createElement('li'),owned=progress.roles.includes(role);
+    li.textContent=role+(owned?' ✓':'');
+    li.classList.toggle('collected',owned);
+    return li;
+  }));
+  el('collectionRewards').replaceChildren(...collectionRewards.map(reward=>{
+    const li=document.createElement('li');
+    li.textContent=products[reward.id].name+' — '+(progress.owned.has(reward.id)?'解放済み':reward.help);
+    return li;
+  }));
+  el('collectionDialog').showModal();
+};
+el('collectionClose').onclick=()=>el('collectionDialog').close();
 const button=el('throw');
 for(const type of ['contextmenu','selectstart']){
   button.addEventListener(type,event=>event.preventDefault());
@@ -1013,7 +1075,7 @@ function tick(now){
 
 const roomDialog=el('roomDialog');
 const roomCodePattern=/^[0-9a-f]{24}$/;
-const roomLimit=4;
+const roomLimit=4, parentLaps=3;
 let session=null, peerLibrary=null;
 function validRoom(value){return roomCodePattern.test(value);}
 function roomCode(){
@@ -1037,11 +1099,20 @@ function loadPeer(){
   return peerLibrary;
 }
 function newRoomState(){
-  return {round:0,phase:'lobby',turn:null,members:[],results:{},attempts:0,note:''};
+  return {round:0,phase:'lobby',turn:null,members:[],results:{},attempts:0,note:'',
+    format:'rotation',allowTricks:false,parent:null,heat:0,order:[],scores:{}};
 }
 function onlineLabel(player){
   if(!session||!player)return '';
   return 'プレイヤー'+player.seat+(player.id===session.id?'（あなた）':'');
+}
+function onlineStatus(){
+  const match=session.snapshot;
+  if(!match.round||match.phase==='lobby')return '参加者待ち';
+  if(match.format==='single')return '第 '+match.round+' ラウンド';
+  const parent=match.members.find(player=>player.id===match.parent);
+  return (Math.floor(match.heat/match.members.length)+1)+' / '+parentLaps+'周'+
+    (parent?' · 親 '+onlineLabel(parent):'');
 }
 function onlineTurn(){
   return Boolean(session?.snapshot.phase==='turn'&&session.snapshot.turn===session.id);
@@ -1057,14 +1128,17 @@ function refreshRoom(){
   el('roomJoinButton').disabled=Boolean(session);
   el('roomLeave').hidden=!session;
   el('roomLink').value=inRoom?roomLink(session.code):'';
+  el('roomRules').textContent=inRoom?(session.snapshot.format==='rotation'?'親交代・3周戦':'1ラウンド対戦')+
+    ' ／ '+(session.snapshot.allowTricks?'イカサマ賽あり':'普通の賽のみ'):'';
   const list=el('roomMembers');
   list.replaceChildren();
   if(!inRoom)return;
   for(const player of session.snapshot.members){
     const li=document.createElement('li');
     const result=session.snapshot.results[player.id];
-    li.textContent=onlineLabel(player)+(session.snapshot.turn===player.id?' · 投球順':'')+
-      (result?' · '+result.name:'');
+    li.textContent=onlineLabel(player)+(session.snapshot.parent===player.id?' · 親':'')+
+      (session.snapshot.turn===player.id?' · 投球順':'')+(result?' · '+result.name:'')+
+      (session.snapshot.format==='rotation'&&session.snapshot.round?' · '+(session.snapshot.scores[player.id]||0)+'点':'');
     list.append(li);
   }
 }
@@ -1110,17 +1184,20 @@ function acceptRoomState(next){
   if(next.phase==='lobby')message('参加者を待っています','2〜4人そろったら、作成者が対戦を開始できます。');
   if(next.phase==='turn')message(turn?.id===session.id?'あなたの番':onlineLabel(turn)+'の番',
     next.note||'パワーゲージを使って投げます。');
+  if(next.phase==='between')message('この親番の結果',next.note);
   if(next.phase==='finished'){
-    const best=Math.max(...next.members.map(p=>next.results[p.id]?.rank??-1));
-    const winners=next.members.filter(p=>next.results[p.id]?.rank===best);
+    const standing=player=>next.format==='rotation'?next.scores[player.id]:(next.results[player.id]?.rank??-1);
+    const best=Math.max(...next.members.map(standing));
+    const winners=next.members.filter(player=>standing(player)===best);
     message(winners.length>1?'同率トップ':onlineLabel(winners[0])+'の勝ち',
-      next.members.map(p=>onlineLabel(p)+' '+next.results[p.id]?.name).join(' ／ '),'happy');
+      next.members.map(player=>onlineLabel(player)+' '+(next.format==='rotation'?
+        next.scores[player.id]+'点':next.results[player.id]?.name)).join(' ／ '),'happy');
   }
   roomStatus(next.note||((next.phase==='lobby'&&session.host)?'招待リンクを参加者に送ってください。':''));
   refreshRoom();ui();
 }
 function abortRound(){
-  Object.assign(session.snapshot,{phase:'lobby',turn:null,results:{},attempts:0,
+  Object.assign(session.snapshot,{phase:'lobby',turn:null,results:{},attempts:0,parent:null,heat:0,scores:{},order:[],
     note:'参加者が退出したため、ラウンドを終了しました。',poses:null});
   clearTimeout(session.rollTimer);
   publishRoom();
@@ -1129,7 +1206,7 @@ function addGuest(s,channel){
   if(session!==s||!s.host){channel.close();return;}
   channel.on('open',()=>{
     if(session!==s){channel.close();return;}
-    const reason=['turn','rolling'].includes(s.snapshot.phase)?'対戦中です。終わってから入り直してください。':
+    const reason=['turn','rolling','between'].includes(s.snapshot.phase)?'対戦中です。終わってから入り直してください。':
       s.snapshot.members.length>=roomLimit?'満員です。最大4人まで参加できます。':'';
     if(reason){
       channel.send({type:'reject',reason});setTimeout(()=>channel.close(),350);return;
@@ -1138,13 +1215,13 @@ function addGuest(s,channel){
     s.guests.set(channel.peer,channel);
     s.snapshot.members.push({id:channel.peer,seat});
     if(s.snapshot.phase==='finished'){
-      Object.assign(s.snapshot,{phase:'lobby',results:{},turn:null,poses:null,note:''});
+      Object.assign(s.snapshot,{phase:'lobby',results:{},turn:null,poses:null,note:'',parent:null,heat:0,scores:{},order:[]});
     }
     publishRoom();
   });
   channel.on('data',data=>{
     if(session!==s||s.guests.get(channel.peer)!==channel||data?.type!=='throw')return;
-    hostThrow(channel.peer,data.power,data.aim);
+    hostThrow(channel.peer,data.power,data.aim,data.style,data.tricks);
   });
   const leave=()=>{
     if(session!==s||s.guests.get(channel.peer)!==channel)return;
@@ -1155,7 +1232,7 @@ function addGuest(s,channel){
   channel.on('close',leave);channel.on('error',leave);
 }
 function joinHost(s){
-  const channel=s.peer.connect('mican-'+s.code,{reliable:true,serialization:'json'});
+  const channel=s.peer.connect('mican-chinchiro-v2-'+s.code,{reliable:true,serialization:'json'});
   s.channel=channel;
   channel.on('data',data=>{
     if(session!==s||!data)return;
@@ -1170,10 +1247,12 @@ function joinHost(s){
   const disconnected=()=>{if(session===s)dropRoom('部屋との接続が切れました。招待リンクから入り直してください。');};
   channel.on('close',disconnected);channel.on('error',disconnected);
 }
-async function connectRoom(host,code){
+async function connectRoom(host,code,format='rotation',allowTricks=false){
   if(session||state!=='idle'||activeBet)return;
   if(!validRoom(code)){roomStatus('招待リンクを確認してください。');return;}
   const s={host,code,id:null,peer:null,ready:false,snapshot:newRoomState(),guests:new Map()};
+  s.snapshot.format=format==='single'?'single':'rotation';
+  s.snapshot.allowTricks=Boolean(allowTricks);
   session=s;
   roomStatus('接続しています…');refreshRoom();
   s.connectionTimer=setTimeout(()=>{
@@ -1183,7 +1262,7 @@ async function connectRoom(host,code){
     const Peer=await loadPeer();
     if(session!==s)return;
     const options={secure:true,debug:0};
-    s.peer=host?new Peer('mican-'+code,options):new Peer(options);
+    s.peer=host?new Peer('mican-chinchiro-v2-'+code,options):new Peer(options);
     s.peer.on('open',id=>{
       if(session!==s)return;
       s.id=id;
@@ -1205,9 +1284,45 @@ async function connectRoom(host,code){
 }
 function startOnlineRound(){
   if(!session?.host||!session.ready||!['lobby','finished'].includes(session.snapshot.phase)||roomMembers().length<2)return;
-  Object.assign(session.snapshot,{round:session.snapshot.round+1,phase:'turn',turn:roomMembers()[0].id,
-    attempts:0,results:{},poses:null,note:''});
-  roomDialog.close();publishRoom();
+  const match=session.snapshot;
+  match.round++;match.heat=0;
+  match.poses=null;
+  match.scores=Object.fromEntries(roomMembers().map(player=>[player.id,0]));
+  roomDialog.close();
+  beginOnlineHeat(match);
+}
+function beginOnlineHeat(match){
+  const ids=[...roomMembers()].sort((a,b)=>a.seat-b.seat).map(player=>player.id);
+  const offset=match.format==='rotation'?match.heat%ids.length:0;
+  const order=ids.slice(offset).concat(ids.slice(0,offset));
+  Object.assign(match,{phase:'turn',turn:order[0],order,attempts:0,results:{},
+    parent:match.format==='rotation'?order[0]:null,note:''});
+  publishRoom();
+}
+function scoreParentHeat(match){
+  const parent=match.parent, lines=[];
+  for(const child of match.order.slice(1)){
+    const outcome=Math.sign(match.results[parent].rank-match.results[child].rank);
+    let text='引き分け';
+    if(outcome){
+      const winner=outcome>0?parent:child;
+      match.scores[winner]++;
+      text=onlineLabel(roomMembers().find(player=>player.id===winner))+' +1点';
+    }
+    lines.push(onlineLabel(roomMembers().find(player=>player.id===child))+'戦 '+text);
+  }
+  return lines.join(' ／ ');
+}
+function finishOnlineHeat(s,match){
+  match.turn=null;
+  if(match.format==='single'){match.phase='finished';return;}
+  match.note=scoreParentHeat(match);
+  if(match.heat+1>=roomMembers().length*parentLaps){match.phase='finished';return;}
+  match.phase='between';
+  s.rollTimer=setTimeout(()=>{
+    if(session!==s||match.phase!=='between')return;
+    match.heat++;beginOnlineHeat(match);
+  },2900);
 }
 function seededRandom(seed){
   return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
@@ -1219,23 +1334,27 @@ function rollUntilSettled(group){
   }
   return elapsed;
 }
-function submitOnlineThrow(power,aim){
+function submitOnlineThrow(power,aim,style){
   if(!onlineTurn())return;
-  if(session.host)hostThrow(session.id,power,aim);
+  const tricks=canChooseTricks()?equippedTricks():regularDice;
+  if(session.host)hostThrow(session.id,power,aim,style,tricks);
   else if(session.channel?.open){
     state='waiting';ui();
-    session.channel.send({type:'throw',power,aim});
+    session.channel.send({type:'throw',power,aim,style,tricks});
   }else dropRoom('部屋に接続できませんでした。');
 }
-function hostThrow(id,power,aim){
+function hostThrow(id,power,aim,requestedStyle,requestedTricks){
   const s=session;
   const match=s?.snapshot;
   if(!s?.host||match.phase!=='turn'||match.turn!==id||
     !Number.isInteger(power)||power<0||power>100||!Number.isFinite(aim)||Math.abs(aim)>1)return;
   match.phase='rolling';
   const seed=crypto.getRandomValues(new Uint32Array(1))[0];
-  const roll={type:'roll',seed,power,aim,id};
-  const settled=launch(power,aim,regularDice,seededRandom(seed));
+  const style=Object.hasOwn(throwStyles,requestedStyle)?requestedStyle:'normal';
+  const tricks=match.allowTricks&&Array.isArray(requestedTricks)?regularDice.map((_,i)=>
+    products[requestedTricks[i]]?.type==='trick'?requestedTricks[i]:''):regularDice;
+  const roll={type:'roll',seed,power,aim,id,style,tricks};
+  const settled=launch(power,aim,tricks,seededRandom(seed),style);
   const duration=rollUntilSettled(settled);
   const result=adjudicate(settled);
   for(const channel of s.guests.values())if(channel.open)channel.send(roll);
@@ -1252,9 +1371,9 @@ function hostThrow(id,power,aim){
       match.note+=' ／ '+(result.rank===-1?'投数を使わず振り直し':'残り'+(3-match.attempts)+'投');
     }else{
       match.results[id]=result;match.attempts=0;
-      const next=roomMembers()[roomMembers().indexOf(current)+1];
-      match.turn=next?.id||null;
-      match.phase=next?'turn':'finished';
+      const next=match.order[match.order.indexOf(id)+1];
+      if(next){match.turn=next;match.phase='turn';}
+      else finishOnlineHeat(s,match);
     }
     publishRoom();
   },Math.round(duration*1000)+180);
@@ -1264,9 +1383,12 @@ function showOnlineRoll(data){
   session.snapshot.turn=data.id;
   if(roomDialog.open)roomDialog.close();
   lastPower=data.power;
-  dice=launch(data.power,data.aim,regularDice,seededRandom(data.seed));
+  const tricks=data.tricks||regularDice;
+  dice=launch(data.power,data.aim,tricks,seededRandom(data.seed),data.style);
   state='rolling';clock=0;accumulator=0;
-  message(onlineLabel(roomMembers().find(p=>p.id===data.id))+'の投球','出目がそろうまで、お椀に注目。');
+  const names=tricks.filter(Boolean).map(id=>products[id].name);
+  message(onlineLabel(roomMembers().find(p=>p.id===data.id))+'の投球',
+    names.length?'使った賽　'+names.join('、'):'出目がそろうまで、お椀に注目。');
   ui();
 }
 function openRoomDialog(){
@@ -1279,7 +1401,7 @@ function openRoomDialog(){
 }
 el('online').onclick=openRoomDialog;
 el('roomClose').onclick=()=>roomDialog.close();
-el('roomCreate').onclick=()=>connectRoom(true,roomCode());
+el('roomCreate').onclick=()=>connectRoom(true,roomCode(),el('roomFormat').value,el('roomTricks').checked);
 el('roomJoin').onsubmit=e=>{
   e.preventDefault();
   let code=el('roomCode').value.trim();
