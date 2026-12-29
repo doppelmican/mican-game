@@ -307,6 +307,7 @@ function bowlContacts(d){
     adjust=Math.max(adjust,gap);
     contacts++;
   }
+  d.supported=contacts>0;
   if(contacts){
     d.p[1]+=Math.min(.11,adjust*.71);
     d.w=scale(d.w,1-dt*2.4);
@@ -389,11 +390,30 @@ const faces=[
   {n:V(0,0,1),u:V(1,0,0),v:V(0,1,0),value:2},
   {n:V(0,0,-1),u:V(-1,0,0),v:V(0,1,0),value:5}
 ];
+const maxRollSeconds=6.4;
+const minFaceGap=.055;
+function faceReading(die){
+  const up=faces.map(face=>({value:faceValue(die,face.value),height:rotate(die.q,face.n)[1]}))
+    .sort((a,b)=>b.height-a.height);
+  const top=up[0];
+  const alternative=up.find(face=>face.value!==top.value);
+  return {value:top.value,clear:!alternative||top.height-alternative.height>=minFaceGap};
+}
+function canRead(die){
+  return die.quiet>.31||(die.supported&&length(die.v)<=.38&&length(die.w)<=1.35);
+}
+function rollFinished(group,elapsed){
+  if(group.some(die=>die.out))return elapsed>2.4;
+  return elapsed>=maxRollSeconds||
+    (elapsed>.7&&group.every(die=>die.quiet>.31&&faceReading(die).clear));
+}
 function adjudicate(dice){
-  if(dice.some(d=>d.out))return {name:'ションベン',rank:0,roll:[]};
-  const up=dice.map(d=>faces.map(f=>({value:faceValue(d,f.value),y:rotate(d.q,f.n)[1]})).sort((a,b)=>b.y-a.y));
-  if(up.some(([top,next])=>top.y-next.y<.14)||dice.some(d=>length(d.v)>.25||length(d.w)>1.15))return {name:'振り直し',rank:-1,roll:[]};
-  return rankRoll(up.map(([top])=>top.value));
+  if(dice.some(die=>die.out))return {name:'ションベン',rank:0,roll:[]};
+  const readings=dice.map(faceReading);
+  if(!readings.every(reading=>reading.clear)||!dice.every(canRead)){
+    return {name:'振り直し',rank:-1,roll:[]};
+  }
+  return rankRoll(readings.map(reading=>reading.value));
 }
 function rankRoll(roll){
   const [a,b,c]=[...roll].sort((x,y)=>x-y);
@@ -679,7 +699,7 @@ function settleRound(player,house,bet,balance){
 function finish(result){
   const player=side==='player', rolled=describe(result), prefix=player?'あなた':'もみちかん';
   if(result.rank===-1){
-    message('振り直し',prefix+'のサイコロが傾いて、上の面を判定できませんでした。','surprise');
+    message('振り直し',prefix+'のサイコロの上面が確定しませんでした。もう一度振ってください。','surprise');
     if(player){state='idle';ui();}else schedule(houseRoll,980);
     return;
   }
@@ -874,8 +894,7 @@ function tick(now){
     if(clock>.85&&moving.length===1&&!dice.some(d=>d.out)){
       target=1;focal=moving[0].p;
     }
-    const escaped=dice.some(d=>d.out);
-    if((clock>.7&&dice.every(d=>d.quiet>.31))||clock>5.1||(escaped&&clock>2.4)){
+    if(rollFinished(dice,clock)){
       if(mode==='online'){state='waiting';ui();}else finish(adjudicate(dice));
       target=0;
     }
@@ -1090,9 +1109,8 @@ function seededRandom(seed){
 }
 function rollUntilSettled(group){
   let elapsed=0;
-  while(elapsed<5.1){
+  while(!rollFinished(group,elapsed)){
     advance(group);elapsed+=dt;
-    if((elapsed>.7&&group.every(d=>d.quiet>.31))||(elapsed>2.4&&group.some(d=>d.out)))break;
   }
   return elapsed;
 }
