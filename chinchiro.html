@@ -219,7 +219,7 @@ details{font-size:13px;color:var(--dim)}summary{color:#f2d9b9}details ul{padding
   <p class="shop-note">2〜4人で対戦できます。親交代3周戦では、親と子の勝負を1人ずつ行い、勝った人が1点を取ります。</p>
   <div id="roomSetup">
     <label for="roomFormat">対戦形式</label><select id="roomFormat" class="trick-select"><option value="rotation">親交代・3周戦</option><option value="single">1ラウンド対戦</option></select>
-    <label class="room-option"><input type="checkbox" id="roomTricks">イカサマ賽あり</label>
+    <label class="room-option"><input type="checkbox" id="roomTricks">イカサマ賽あり（番ごとにランダム）</label>
     <button id="roomCreate" class="shop-close" type="button">部屋を作る</button>
     <form id="roomJoin">
       <label for="roomCode">招待リンクまたは部屋コード</label>
@@ -1042,21 +1042,24 @@ const trickSlots=regularDice.map((_,index)=>{
   slot.append(label,select);el('trickSlots').append(slot);
   return select;
 });
-function canChooseTricks(){return mode==='practice'||mode==='match'||(mode==='online'&&session?.snapshot.allowTricks);}
+function canChooseTricks(){return mode==='practice'||mode==='match';}
 function refreshTricks(){
+  const randomRoom=mode==='online'&&session?.snapshot.allowTricks;
+  const shownDice=randomRoom?(onlineTurn()?session.privateDice:regularDice):selectedTricks;
   for(const [index,select] of trickSlots.entries()){
     for(const item of trickProducts){
       const option=select.querySelector('[value="'+item.id+'"]');
       const reserved=selectedTricks.filter((id,i)=>i!==index&&id===item.id).length;
-      option.disabled=mode!=='practice'&&progress.stock[item.id]<=reserved;
+      option.disabled=!randomRoom&&mode!=='practice'&&progress.stock[item.id]<=reserved;
       option.textContent=item.name+(option.disabled?'（在庫なし）':'');
     }
     select.disabled=!canChooseTricks()||state!=='idle';
-    select.value=selectedTricks[index];
+    select.value=shownDice[index];
   }
   const count=selectedTricks.filter(Boolean).length;
   el('trickHint').textContent=mode==='practice'?'練習では全種類の賽を3個それぞれ自由に選べます。':
-    !canChooseTricks()?'オンラインで使うには、イカサマ賽ありの部屋に参加してください。':
+    randomRoom?(onlineTurn()?'この番の賽は抽選で決まります。振り直しでも同じ賽を使います。':'自分の番が来ると、使う賽が抽選されます。'):
+    !canChooseTricks()?'この部屋では普通の賽を使います。':
     count?'イカサマ賽を '+count+' 個装備中。何度でも使えます。':'普通の賽とイカサマ賽を3個それぞれ選べます。';
 }
 function openShop(type){
@@ -1221,7 +1224,7 @@ function refreshRoom(){
   el('roomLeave').hidden=!session;
   el('roomLink').value=inRoom?roomLink(session.code):'';
   el('roomRules').textContent=inRoom?(session.snapshot.format==='rotation'?'親交代・3周戦':'1ラウンド対戦')+
-    ' ／ '+(session.snapshot.allowTricks?'イカサマ賽あり':'普通の賽のみ'):'';
+    ' ／ '+(session.snapshot.allowTricks?'イカサマ賽あり・番ごとに3個抽選':'普通の賽のみ'):'';
   const list=el('roomMembers');
   list.replaceChildren();
   if(!inRoom)return;
@@ -1259,11 +1262,23 @@ function dropRoom(error=''){
 function roomMembers(){
   return session.snapshot.members;
 }
+function drawTurnDice(random=Math.random){
+  const pool=['',...trickProducts.map(item=>item.id)];
+  return regularDice.map(()=>pool.splice(Math.floor(random()*pool.length),1)[0]);
+}
+function assignOnlineTurn(match,id){
+  match.turn=id;
+  match.phase='turn';
+  session.turnDice=match.allowTricks?drawTurnDice():regularDice;
+}
 function publishRoom(){
-  for(const channel of session.guests.values()){
-    if(channel.open)channel.send({type:'state',snapshot:session.snapshot});
+  const s=session,match=s.snapshot;
+  const assigned=id=>match.phase==='turn'&&match.turn===id?s.turnDice:regularDice;
+  for(const channel of s.guests.values()){
+    if(channel.open)channel.send({type:'state',snapshot:match,assigned:assigned(channel.peer)});
   }
-  acceptRoomState(session.snapshot);
+  s.privateDice=assigned(s.id);
+  acceptRoomState(match);
 }
 function acceptRoomState(next){
   if(!session)return;
@@ -1274,8 +1289,12 @@ function acceptRoomState(next){
   }
   const turn=next.members.find(p=>p.id===next.turn);
   if(next.phase==='lobby')message('参加者を待っています','2〜4人そろったら、作成者が対戦を開始できます。');
-  if(next.phase==='turn')message(turn?.id===session.id?'あなたの番':onlineLabel(turn)+'の番',
-    next.note||'パワーゲージを使って投げます。');
+  if(next.phase==='turn'){
+    const currentDice=onlineTurn()&&next.allowTricks?
+      '使用する賽　'+session.privateDice.map(id=>id?products[id].name:'普通の賽').join('、'):'';
+    message(onlineTurn()?'あなたの番':onlineLabel(turn)+'の番',
+      [next.note,currentDice].filter(Boolean).join(' ／ ')||'パワーゲージを使って投げます。');
+  }
   if(next.phase==='between')message('この親番の結果',next.note);
   if(next.phase==='finished'){
     const standing=player=>next.format==='rotation'?next.scores[player.id]:(next.results[player.id]?.rank??-1);
@@ -1313,7 +1332,7 @@ function addGuest(s,channel){
   });
   channel.on('data',data=>{
     if(session!==s||s.guests.get(channel.peer)!==channel||data?.type!=='throw')return;
-    hostThrow(channel.peer,data.power,data.aim,data.style,data.tricks);
+    hostThrow(channel.peer,data.power,data.aim,data.style);
   });
   const leave=()=>{
     if(session!==s||s.guests.get(channel.peer)!==channel)return;
@@ -1324,7 +1343,7 @@ function addGuest(s,channel){
   channel.on('close',leave);channel.on('error',leave);
 }
 function joinHost(s){
-  const channel=s.peer.connect('mican-chinchiro-v4-'+s.code,{reliable:true,serialization:'json'});
+  const channel=s.peer.connect('mican-chinchiro-v5-'+s.code,{reliable:true,serialization:'json'});
   s.channel=channel;
   channel.on('data',data=>{
     if(session!==s||!data)return;
@@ -1332,7 +1351,8 @@ function joinHost(s){
     if(data.type==='state'){
       if(!data.snapshot?.members?.some(p=>p.id===s.id))return;
       clearTimeout(s.connectionTimer);
-      s.ready=true;enterRoom();acceptRoomState(data.snapshot);
+      s.ready=true;s.privateDice=Array.isArray(data.assigned)?data.assigned:regularDice;
+      enterRoom();acceptRoomState(data.snapshot);
     }
     if(data.type==='roll'&&s.ready)showOnlineRoll(data);
   });
@@ -1342,7 +1362,7 @@ function joinHost(s){
 async function connectRoom(host,code,format='rotation',allowTricks=false){
   if(session||state!=='idle'||activeBet)return;
   if(!validRoom(code)){roomStatus('招待リンクを確認してください。');return;}
-  const s={host,code,id:null,peer:null,ready:false,snapshot:newRoomState(),guests:new Map()};
+  const s={host,code,id:null,peer:null,ready:false,snapshot:newRoomState(),guests:new Map(),turnDice:regularDice,privateDice:regularDice};
   s.snapshot.format=format==='single'?'single':'rotation';
   s.snapshot.allowTricks=Boolean(allowTricks);
   session=s;
@@ -1354,7 +1374,7 @@ async function connectRoom(host,code,format='rotation',allowTricks=false){
     const Peer=await loadPeer();
     if(session!==s)return;
     const options={secure:true,debug:0};
-    s.peer=host?new Peer('mican-chinchiro-v4-'+code,options):new Peer(options);
+    s.peer=host?new Peer('mican-chinchiro-v5-'+code,options):new Peer(options);
     s.peer.on('open',id=>{
       if(session!==s)return;
       s.id=id;
@@ -1387,8 +1407,9 @@ function beginOnlineHeat(match){
   const ids=[...roomMembers()].sort((a,b)=>a.seat-b.seat).map(player=>player.id);
   const offset=match.format==='rotation'?match.heat%ids.length:0;
   const order=ids.slice(offset).concat(ids.slice(0,offset));
-  Object.assign(match,{phase:'turn',turn:order[0],order,attempts:0,results:{},
+  Object.assign(match,{order,attempts:0,results:{},
     parent:match.format==='rotation'?order[0]:null,note:''});
+  assignOnlineTurn(match,order[0]);
   publishRoom();
 }
 function scoreParentHeat(match){
@@ -1428,14 +1449,13 @@ function rollUntilSettled(group){
 }
 function submitOnlineThrow(power,aim,style){
   if(!onlineTurn())return;
-  const tricks=canChooseTricks()?equippedTricks():regularDice;
-  if(session.host)hostThrow(session.id,power,aim,style,tricks);
+  if(session.host)hostThrow(session.id,power,aim,style);
   else if(session.channel?.open){
     state='waiting';ui();
-    session.channel.send({type:'throw',power,aim,style,tricks});
+    session.channel.send({type:'throw',power,aim,style});
   }else dropRoom('部屋に接続できませんでした。');
 }
-function hostThrow(id,power,aim,requestedStyle,requestedTricks){
+function hostThrow(id,power,aim,requestedStyle){
   const s=session;
   const match=s?.snapshot;
   if(!s?.host||match.phase!=='turn'||match.turn!==id||
@@ -1443,8 +1463,7 @@ function hostThrow(id,power,aim,requestedStyle,requestedTricks){
   match.phase='rolling';
   const seed=crypto.getRandomValues(new Uint32Array(1))[0];
   const style=Object.hasOwn(throwStyles,requestedStyle)?requestedStyle:'normal';
-  const tricks=match.allowTricks&&Array.isArray(requestedTricks)?regularDice.map((_,i)=>
-    products[requestedTricks[i]]?.type==='trick'?requestedTricks[i]:''):regularDice;
+  const tricks=s.turnDice;
   const roll={type:'roll',seed,power,aim,id,style,tricks};
   const settled=launch(power,aim,tricks,seededRandom(seed),style);
   const duration=rollUntilSettled(settled);
@@ -1464,7 +1483,7 @@ function hostThrow(id,power,aim,requestedStyle,requestedTricks){
     }else{
       match.results[id]=result;match.attempts=0;
       const next=match.order[match.order.indexOf(id)+1];
-      if(next){match.turn=next;match.phase='turn';}
+      if(next)assignOnlineTurn(match,next);
       else finishOnlineHeat(s,match);
     }
     publishRoom();
