@@ -110,8 +110,14 @@ details{font-size:13px;color:var(--dim)}summary{color:#f2d9b9}details ul{padding
 .stage-power .meter{height:12px;margin:4px 1px 0}
 .stage-power .meter i{top:-2px;bottom:-2px}
 .stage-power .meter b{height:3px}
-.stage-actions,.stage-info{position:absolute;bottom:8px;display:grid;gap:4px}
-.stage-actions{left:8px}.stage-info{right:8px;justify-items:end;pointer-events:none}
+.stage-bottom{position:absolute;left:8px;right:8px;bottom:8px;display:grid;grid-template-columns:minmax(72px,1fr) minmax(0,3fr) minmax(72px,1fr);align-items:end;gap:6px;pointer-events:none}
+.stage-actions,.stage-info{display:grid;gap:4px}
+.stage-actions{justify-items:start}.stage-info{justify-items:end}
+.stage-actions button,.stage-aim{pointer-events:auto}
+.stage-aim{min-width:0;border:1px solid #ba844f8c;border-radius:8px;background:#29170fe8;padding:3px 7px}
+.stage-aim label{font-size:11px;line-height:1.3;margin:0;gap:3px;white-space:nowrap}
+.stage-aim label output{font-size:10px}
+.stage-aim input[type="range"]{width:100%;display:block;margin:0;min-height:27px;touch-action:pan-y}
 .stage-info #turn,.stage-info .zoom-note{position:static}
 .stage-actions button{min-height:30px;padding:3px 7px;border:1px solid #bd8756;border-radius:7px;background:#2d1b14f2;color:var(--cream);font-size:11px;font-weight:700;line-height:1.2}
 .stage-actions button:disabled{opacity:.70}
@@ -125,7 +131,7 @@ details{font-size:13px;color:var(--dim)}summary{color:#f2d9b9}details ul{padding
 @media(max-width:390px){#cameraReset{min-height:26px}}
 @media(max-width:390px){
   .stage-power{padding-inline:4px}.power-caption{font-size:9px}.power-caption output{font-size:9px}
-  .stage-actions,.stage-info{bottom:5px}.stage-actions{left:5px}.stage-info{right:5px}
+  .stage-bottom{left:5px;right:5px;bottom:5px;grid-template-columns:minmax(67px,1fr) minmax(0,3fr) minmax(67px,1fr);gap:4px}
   .stage-actions button{min-height:26px}
 }
 </style>
@@ -143,14 +149,17 @@ details{font-size:13px;color:var(--dim)}summary{color:#f2d9b9}details ul{padding
 </div>
 <button id="shopOpen" type="button" aria-haspopup="dialog">ショップ</button>
 </div>
+<div class="stage-bottom">
 <div class="stage-actions">
 <button id="betOpen" type="button" aria-haspopup="dialog">レート変更</button>
 <button id="reset" type="button" title="0枚のときに2枚補充できます">コイン補充</button>
 </div>
-<div class="stage-info"><span id="zoom" class="zoom-note" hidden>最後の1個</span><span id="turn">あなたの番</span><button id="cameraReset" type="button" title="ドラッグで視点を変更できます">視点リセット</button></div></div>
-<div class="throw-panel" aria-label="投球操作">
+<div class="stage-aim">
 <label for="aim">投げる方向 <output id="aimLabel" for="aim">中央</output></label>
 <input id="aim" type="range" min="-100" max="100" value="0" aria-label="投げる方向">
+</div>
+<div class="stage-info"><span id="zoom" class="zoom-note" hidden>最後の1個</span><span id="turn">あなたの番</span><button id="cameraReset" type="button" title="ドラッグで視点を変更できます">視点リセット</button></div></div></div>
+<div class="throw-panel" aria-label="投球操作">
 <button id="throw" class="throw">長押しして振る</button>
 <p id="help" class="help">ボタンかスペースキーを押して、離すと投げます。</p>
 </div>
