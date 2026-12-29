@@ -16,7 +16,7 @@ h1,h2,p{margin:0}h1{font-family:"Yu Mincho","Hiragino Mincho ProN",serif;font-si
 header p{margin-top:11px;color:#f6d7ad;font-size:14px}
 .grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(300px,1fr);gap:18px;margin-top:18px;align-items:start}
 .stage,.controls{border:1px solid var(--line);background:var(--panel);border-radius:20px;overflow:hidden}
-.scene{position:relative;background:#5c2c17;aspect-ratio:760/540}canvas{width:100%;height:100%;display:block}
+.scene{position:relative;background:#5c2c17;aspect-ratio:760/600}canvas{width:100%;height:100%;display:block}
 .stage-top{position:absolute;top:9px;left:9px;right:9px;display:grid;grid-template-columns:1fr auto 1fr;align-items:start;gap:5px;pointer-events:none}
 .stage-top button{pointer-events:auto;color:var(--cream);background:#2d1b14f2;border:1px solid #bd8756;border-radius:9px;padding:4px 9px;min-height:38px;line-height:1.25;font-size:12px;font-weight:700;white-space:nowrap}
 #diceOpen{justify-self:start}#shopOpen{justify-self:end}
@@ -56,7 +56,7 @@ details{font-size:13px;color:var(--dim)}summary{color:#f2d9b9}details ul{padding
   .shell{padding:6px 7px 18px}.grid{grid-template-columns:minmax(0,1fr);gap:8px;margin-top:6px}
   header{min-height:0;padding:8px 12px;border-radius:12px}header::before{background-position:center,65% 53%}
   h1{font-size:clamp(21px,6vw,31px)}h1 span{margin:0;line-height:1.2;font-size:11px}header p{display:none}
-  .stage,.controls{border-radius:12px}.scene{height:min(69vw,39svh,300px);aspect-ratio:auto}
+  .stage,.controls{border-radius:12px}.scene{height:min(77vw,43svh,335px);aspect-ratio:auto}
   canvas{object-fit:contain}.throw-panel{padding:5px 9px 8px;gap:0 7px}
   .throw-panel .scale{margin:4px 0 6px}.throw-panel .meter{margin-top:5px}
   .throw-panel .throw{min-height:44px;padding:5px 8px}.throw-panel .help{display:none}
@@ -141,7 +141,7 @@ details{font-size:13px;color:var(--dim)}summary{color:#f2d9b9}details ul{padding
 <header><div><h1><span>みかん居酒屋</span>お椀でチンチロ</h1><p>親のもみちかんと、サイコロ三つで勝負。</p></div><a class="game-home" href="./">ゲーム一覧</a></header>
 <div class="grid">
 <section class="stage" aria-label="サイコロのお椀">
-<div class="scene"><canvas id="board" width="760" height="540" tabindex="0" aria-label="3Dのサイコロとお椀。ドラッグまたは矢印キーで視点を変更"></canvas><div class="stage-top">
+<div class="scene"><canvas id="board" width="760" height="600" tabindex="0" aria-label="3Dのサイコロとお椀。ドラッグまたは矢印キーで視点を変更"></canvas><div class="stage-top">
 <button id="diceOpen" type="button" aria-haspopup="dialog">サイコロ変更</button>
 <div class="stage-power" role="group" aria-label="パワーゲージ">
 <div class="power-caption">パワーゲージ <output id="powerText">直前 —</output></div>
@@ -491,7 +491,7 @@ function cameraFrame(){
   const right=V(yawCos,0,-yawSin), toward=V(yawSin,0,yawCos);
   const eye=V(yawSin*cos,sin,yawCos*cos);
   const k=Math.min(118*(1+camera*.12),198/(radius*sin));
-  const centerY=285+12*(sin-.8)+k*rimHeight*cos;
+  const centerY=300+12*(sin-.8)+k*rimHeight*cos;
   return {right,toward,eye,k,centerY,sin,cos};
 }
 let frame=cameraFrame();
@@ -583,18 +583,18 @@ function ceramic(x,y,rx,ry,finish){
 }
 function render(){
   frame=cameraFrame();
-  const table=ctx.createLinearGradient(0,0,0,540);
+  const table=ctx.createLinearGradient(0,0,0,cv.height);
   table.addColorStop(0,'#532a1b');table.addColorStop(.56,'#855033');table.addColorStop(1,'#3b2118');
-  ctx.fillStyle=table;ctx.fillRect(0,0,760,540);
+  ctx.fillStyle=table;ctx.fillRect(0,0,cv.width,cv.height);
   for(let i=0;i<48;i++){
-    const y=(i*73)%540;
+    const y=(i*73)%cv.height;
     ctx.strokeStyle=i%3?'#ffd1a410':'#190b0b45';
     ctx.lineWidth=i%5===0?2:1;ctx.beginPath();ctx.moveTo(0,y);
     ctx.bezierCurveTo(210,y+16,561,y-19,760,y-1);ctx.stroke();
   }
   const glow=ctx.createRadialGradient(386,210,28,386,210,410);
   glow.addColorStop(0,'#ffc3754a');glow.addColorStop(1,'#00000020');
-  ctx.fillStyle=glow;ctx.fillRect(0,0,760,540);
+  ctx.fillStyle=glow;ctx.fillRect(0,0,cv.width,cv.height);
   const [x,y,rx,ry]=ring(radius,rimHeight);
   drawDice(dice.filter(d=>d.out&&dot(d.p,frame.toward)<0));
   const finish=palette.bowl[progress.equipped.bowl];
