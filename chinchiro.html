@@ -254,6 +254,8 @@ const palette={
     pearl:{shade:[87,91,141],light:[217,224,255],pip:'#303367',one:'#8c3260'},
     citrus:{shade:[163,85,28],light:[255,195,105],pip:'#482516',one:'#922b20'},
     jade:{shade:[69,108,81],light:[193,242,186],pip:'#203a29',one:'#a32b25'},
+    tetra:{shade:[132,78,40],light:[255,198,104],pip:'#33200e',one:'#a93426'},
+    octa:{shade:[68,80,143],light:[191,210,255],pip:'#1a2859',one:'#a93426'},
     trick:{shade:[125,73,116],light:[247,197,239],pip:'#3c2144',one:'#a3293b'}
   }
 };
@@ -272,7 +274,9 @@ const catalog=[
   {id:'odd',type:'trick',name:'奇数賽',price:11,badge:'1·3·5',swatch:'#f2bfda',detail:'どの面が上を向いても、1・3・5のいずれか。'},
   {id:'even',type:'trick',name:'偶数賽',price:12,badge:'2·4·6',swatch:'#c3b9ff',detail:'どの面が上を向いても、2・4・6のいずれか。'},
   {id:'middle',type:'trick',name:'3・4の二択賽',price:16,badge:'3·4',swatch:'#ecc4f8',detail:'3と4が3面ずつあり、どちらかが出る。'},
-  {id:'ace',type:'trick',name:'一寄せのイカサマ賽',price:18,badge:'1',massY:-.079,swatch:'#ffc1cf',detail:'重心が偏っていて、1の面が上を向きやすい。'}
+  {id:'ace',type:'trick',name:'一寄せのイカサマ賽',price:18,badge:'1',massY:-.079,swatch:'#ffc1cf',detail:'重心が偏っていて、1の面が上を向きやすい。'},
+  {id:'tetra',type:'trick',shape:'tetra',name:'三角すいの4面賽',price:13,badge:'D4',swatch:'#ffc668',detail:'1〜4。止まったとき、一番高い頂点の数字を読みます。'},
+  {id:'octa',type:'trick',shape:'octa',name:'八面ダイヤ賽',price:16,badge:'D8',swatch:'#bfccff',detail:'1〜6。全8面のうち、5と6はそれぞれ2面あります。'}
 ];
 const products=Object.fromEntries(catalog.map(item=>[item.id,item]));
 const roleNames=['ピンゾロ',...[2,3,4,5,6].map(n=>n+'のゾロ目'),'シゴロ',
@@ -341,6 +345,36 @@ const unit = [V(1,0,0),V(0,1,0),V(0,0,1)];
 const half=.205, bevel=.052, core=half-bevel, inertia=1.5/(half*half);
 const radius=2.19, inner=.98, wall=.76;
 const vertices = [-1,1].flatMap(x=>[-1,1].flatMap(y=>[-1,1].map(z=>V(x*core,y*core,z*core))));
+
+function definePoly(points,panels,labels,apexMode=false){
+  const indexed=panels.map((indices,i)=>{
+    const corners=indices.map(index=>points[index]);
+    const center=scale(corners.reduce(add,V()),1/3);
+    let n=normal(cross(sub(corners[1],corners[0]),sub(corners[2],corners[0])));
+    if(dot(n,center)<0)n=scale(n,-1);
+    const marks=apexMode?corners.map((p,j)=>({p:add(scale(p,.62),scale(center,.38)),value:indices[j]+1})):
+      [{p:center,value:labels[i]}];
+    return {corners,center,n,marks,value:labels?.[i]};
+  });
+  const unique=axes=>axes.filter((normal,index)=>!axes.slice(0,index).some(v=>Math.abs(dot(v,normal))>.999));
+  const edges=unique(indexed.flatMap(({corners})=>
+    corners.map((p,i)=>normal(sub(p,corners[(i+1)%3])))));
+  const axes=unique(indexed.map(face=>face.n));
+  return {points,faces:indexed,edges,axes,apexMode};
+}
+const tetraPoints=[V(1,1,1),V(1,-1,-1),V(-1,1,-1),V(-1,-1,1)].map(p=>scale(p,.168));
+const octaPoints=unit.flatMap(axis=>[scale(axis,.288),scale(axis,-.288)]);
+const polyShapes={
+  tetra:definePoly(tetraPoints,[[0,1,2],[0,1,3],[0,2,3],[1,2,3]],null,true),
+  octa:definePoly(octaPoints,[[0,2,4],[0,2,5],[0,3,4],[0,3,5],[1,2,4],[1,2,5],[1,3,4],[1,3,5]],[1,5,6,2,5,3,4,6])
+};
+function polyShape(d){return polyShapes[products[d.trick]?.shape];}
+function contactHull(d,poly){
+  return {vertices:(poly?.points||vertices).map(p=>add(d.p,rotate(d.q,p))),
+    normals:(poly?.axes||unit).map(p=>rotate(d.q,p)),
+    edges:(poly?.edges||unit).map(p=>rotate(d.q,p)),round:poly ? .01 : bevel};
+}
+
 const dt = 1/150;
 function rotate([x,y,z,w],v){
   const q = V(x,y,z), t = scale(cross(q,v),2);
@@ -377,14 +411,15 @@ function impulse(a,b,pa,pb,n,bounce,friction){
   return speed<-.7;
 }
 function bowlContacts(d){
-  const corners=vertices.map(p=>rotate(d.q,p));
+  const shape=polyShape(d), rounding=shape ? .01 : bevel;
+  const corners=(shape?.points||vertices).map(p=>rotate(d.q,p));
   let hit=0, adjust=0, contacts=0;
   for(const corner of corners){
     const p=add(d.p,corner), r=Math.hypot(p[0],p[2]);
     if(r>radius+.07 && !d.out)continue;
     const slope=d.out?0:2*wall*Math.max(0,r-inner)/(r||1);
     const n=normal(V(-p[0]*slope,1,-p[2]*slope));
-    const off=sub(corner,scale(n,bevel));
+    const off=sub(corner,scale(n,rounding));
     const contact=add(d.p,off);
     const surface=d.out?-.54:floorAt(Math.min(radius,Math.hypot(contact[0],contact[2])));
     const gap=surface-contact[1];
@@ -413,6 +448,8 @@ function diceContact(a,b){
   if(a.out!==b.out)return 0;
   const delta=sub(a.p,b.p);
   if(length(delta)>half*3.47)return 0;
+  const first=polyShape(a),second=polyShape(b);
+  if(first||second)return polyContact(a,b,first,second);
   const aa=unit.map(u=>rotate(a.q,u)), bb=unit.map(u=>rotate(b.q,u));
   const axes=[...aa,...bb,...aa.flatMap(x=>bb.map(y=>cross(x,y)))];
   let min=Infinity, best=unit[0];
@@ -438,6 +475,36 @@ function diceContact(a,b){
   b.p=sub(b.p,correction);
   return hit?.8:0;
 }
+
+function polyContact(a,b,first,second){
+  const A=contactHull(a,first),B=contactHull(b,second);
+  const axes=[...A.normals,...B.normals,...A.edges.flatMap(x=>B.edges.map(y=>cross(x,y)))];
+  let min=Infinity,best=null;
+  for(const axis of axes){
+    const size=length(axis);
+    if(size<.01)continue;
+    const n=scale(axis,1/size);
+    const ap=A.vertices.map(p=>dot(p,n)),bp=B.vertices.map(p=>dot(p,n));
+    const padding=A.round+B.round;
+    const forward=Math.max(...bp)-Math.min(...ap)+padding;
+    const backward=Math.max(...ap)-Math.min(...bp)+padding;
+    const overlap=Math.min(forward,backward);
+    if(overlap<=0)return 0;
+    if(overlap<min){min=overlap;best=forward<=backward?n:scale(n,-1);}
+  }
+  if(!best)return 0;
+  const support=(hull,dir)=>{
+    const far=Math.max(...hull.vertices.map(v=>dot(v,dir)));
+    const near=hull.vertices.filter(v=>dot(v,dir)>far-.018);
+    return add(scale(near.reduce(add,V()),1/near.length),scale(dir,hull.round));
+  };
+  const point=scale(add(support(A,scale(best,-1)),support(B,best)),.5);
+  const hit=impulse(a,b,sub(point,a.p),sub(point,b.p),best,.47,.48);
+  const correction=scale(best,Math.max(0,min-.003)*.34);
+  a.p=add(a.p,correction);b.p=sub(b.p,correction);
+  return hit?.8:0;
+}
+
 function massOffset(d){
   const shift=products[d.trick]?.massY;
   return shift?rotate(d.q,V(0,shift,0)):V();
@@ -484,8 +551,10 @@ const faces=[
 const maxRollSeconds=6.4;
 const minFaceGap=.055;
 function faceReading(die){
-  const up=faces.map(face=>({value:faceValue(die,face.value),height:rotate(die.q,face.n)[1]}))
-    .sort((a,b)=>b.height-a.height);
+  const shape=polyShape(die);
+  const readings=shape?.apexMode?shape.points.map((point,index)=>({value:index+1,height:rotate(die.q,normal(point))[1]})):
+    (shape?.faces||faces).map(face=>({value:faceValue(die,face.value),height:rotate(die.q,face.n)[1]}));
+  const up=readings.sort((a,b)=>b.height-a.height);
   const top=up[0];
   const alternative=up.find(face=>face.value!==top.value);
   return {value:top.value,clear:!alternative||top.height-alternative.height>=minFaceGap};
@@ -576,7 +645,7 @@ const diceMesh=faces.flatMap(f=>grid.slice(0,-1).flatMap((u,i)=>grid.slice(0,-1)
 const diceLight=normal(V(-.48,1,.52));
 function drawDice(group){
   const visible=[];
-  for(const d of group)for(const patch of diceMesh){
+  for(const d of group)for(const patch of (polyShape(d)?.faces||diceMesh)){
     const n=rotate(d.q,patch.n);
     if(dot(n,frame.eye)<.001)continue;
     const center=add(d.p,rotate(d.q,patch.center));
@@ -587,12 +656,25 @@ function drawDice(group){
     const map=p=>project(add(d.p,rotate(d.q,p)));
     const light=clamp(.55+.55*dot(n,diceLight),.25,1);
     path(patch.corners.map(map));
-    const surface=palette.dice[d.trick?'trick':progress.equipped.dice];
+    const surface=palette.dice[products[d.trick]?.shape||(d.trick?'trick':progress.equipped.dice)];
     ctx.fillStyle=colorBlend(surface,light);
     ctx.strokeStyle=ctx.fillStyle;
     ctx.lineWidth=.75;
     ctx.lineJoin='round';
     ctx.fill();ctx.stroke();
+
+    if(patch.marks){
+      ctx.strokeStyle=polyShape(d).apexMode?'#70451c99':'#273b7899';
+      ctx.lineWidth=1;ctx.stroke();
+      ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.font=(polyShape(d).apexMode?'700 9px system-ui':'800 14px system-ui');
+      ctx.fillStyle=surface.pip;
+      for(const mark of patch.marks){
+        const [x,y]=map(add(mark.p,scale(patch.n,.006)));
+        ctx.fillText(mark.value,x,y);
+      }
+      continue;
+    }
     if(!patch.f)continue;
     const f=patch.f;
     const value=faceValue(d,f.value);
@@ -1240,7 +1322,7 @@ function addGuest(s,channel){
   channel.on('close',leave);channel.on('error',leave);
 }
 function joinHost(s){
-  const channel=s.peer.connect('mican-chinchiro-v3-'+s.code,{reliable:true,serialization:'json'});
+  const channel=s.peer.connect('mican-chinchiro-v4-'+s.code,{reliable:true,serialization:'json'});
   s.channel=channel;
   channel.on('data',data=>{
     if(session!==s||!data)return;
@@ -1270,7 +1352,7 @@ async function connectRoom(host,code,format='rotation',allowTricks=false){
     const Peer=await loadPeer();
     if(session!==s)return;
     const options={secure:true,debug:0};
-    s.peer=host?new Peer('mican-chinchiro-v3-'+code,options):new Peer(options);
+    s.peer=host?new Peer('mican-chinchiro-v4-'+code,options):new Peer(options);
     s.peer.on('open',id=>{
       if(session!==s)return;
       s.id=id;
