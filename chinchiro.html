@@ -719,6 +719,12 @@ function toss(power,aim,tricks=regularDice){
   message(side==='house'?'もみちかんの投球':'サイコロを投げました',side==='house'?'もみちかん「せーのっ」':trickNames.length?'装備中の賽　'+trickNames.join('、'):'出目がそろうまで、お椀に注目。');
   ui();
 }
+function chooseGaugeRate(){
+  const draw=rand(0,1.58);
+  if(draw<.28)return .72+draw;          // Slow: .28 of the original 1.58-wide range.
+  if(draw<.98)return 1+(draw-.28)/.70;  // Medium: .70 weight spread across rates 1 to 2.
+  return 2+(draw-.98)/2;                // Fast: .60 weight spread across rates 2 to 2.3.
+}
 function gauge(now){
   const phase=(now-chargeAt)/1000*rate;
   return 100*(1-Math.abs(1-(phase%2)));
@@ -727,7 +733,7 @@ function begin(input){
   if(state!=='idle'||shopDialog.open||diceDialog.open||roomDialog.open||betDialog.open||(session&&!session.ready)||
     (mode==='match'&&progress.coins<1)||(mode==='online'&&!onlineTurn()))return false;
   if(mode==='match'&&!activeBet)updateBetFromInput();
-  enableAudio();held=input;chargeAt=performance.now();rate=rand(.72,2.3);
+  enableAudio();held=input;chargeAt=performance.now();rate=chooseGaugeRate();
   state='charge';ui();return true;
 }
 function release(input,cancel=false){
