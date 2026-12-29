@@ -102,6 +102,27 @@ details{font-size:13px;color:var(--dim)}summary{color:#f2d9b9}details ul{padding
 #roomMembers{padding-inline-start:22px;color:var(--dim)}
 #roomInvite button[hidden],#roomLeave[hidden]{display:none}
 .tabs button{width:auto;flex:1;white-space:nowrap;font-size:13px}
+
+.stage-top{grid-template-columns:auto minmax(0,1fr) auto;align-items:center}
+.stage-power{min-width:0;border:1px solid #ba844f8c;border-radius:8px;background:#29170fe8;padding:4px 7px 5px;color:var(--cream)}
+.power-caption{display:flex;align-items:center;justify-content:space-between;gap:3px;font-size:11px;font-weight:700;line-height:1.2;white-space:nowrap}
+.power-caption output{color:var(--gold);font-weight:400;font-size:10px}
+.stage-power .meter{height:12px;margin:4px 1px 0}
+.stage-power .meter i{top:-2px;bottom:-2px}
+.stage-power .meter b{height:3px}
+.stage-actions,.stage-info{position:absolute;bottom:8px;display:grid;gap:4px}
+.stage-actions{left:8px}.stage-info{right:8px;justify-items:end;pointer-events:none}
+.stage-info #turn,.stage-info .zoom-note{position:static}
+.stage-actions button{min-height:30px;padding:3px 7px;border:1px solid #bd8756;border-radius:7px;background:#2d1b14f2;color:var(--cream);font-size:11px;font-weight:700;line-height:1.2}
+.stage-actions button:disabled{opacity:.70}
+.stage-actions button[hidden],.stage-info span[hidden]{display:none!important}
+.bet-dialog{width:min(380px,calc(100% - 24px))}
+.bet-dialog input{font-size:16px}
+@media(max-width:390px){
+  .stage-power{padding-inline:4px}.power-caption{font-size:9px}.power-caption output{font-size:9px}
+  .stage-actions,.stage-info{bottom:5px}.stage-actions{left:5px}.stage-info{right:5px}
+  .stage-actions button{min-height:26px}
+}
 </style>
 </head>
 <body>
@@ -111,15 +132,20 @@ details{font-size:13px;color:var(--dim)}summary{color:#f2d9b9}details ul{padding
 <section class="stage" aria-label="サイコロのお椀">
 <div class="scene"><canvas id="board" width="760" height="540" aria-label="3Dのサイコロとお椀"></canvas><div class="stage-top">
 <button id="diceOpen" type="button" aria-haspopup="dialog">サイコロ変更</button>
-<span id="turn">あなたの番</span>
+<div class="stage-power" role="group" aria-label="パワーゲージ">
+<div class="power-caption">パワーゲージ <output id="powerText">直前 —</output></div>
+<div id="meter" class="meter" aria-hidden="true"><i></i><b id="last" hidden></b></div>
+</div>
 <button id="shopOpen" type="button" aria-haspopup="dialog">ショップ</button>
-</div><span id="zoom" class="zoom-note" hidden>最後の1個</span></div>
+</div>
+<div class="stage-actions">
+<button id="betOpen" type="button" aria-haspopup="dialog">レート変更</button>
+<button id="reset" type="button" title="0枚のときに2枚補充できます">コイン補充</button>
+</div>
+<div class="stage-info"><span id="zoom" class="zoom-note" hidden>最後の1個</span><span id="turn">あなたの番</span></div></div>
 <div class="throw-panel" aria-label="投球操作">
 <label for="aim">投げる方向 <output id="aimLabel" for="aim">中央</output></label>
 <input id="aim" type="range" min="-100" max="100" value="0" aria-label="投げる方向">
-<label>パワーゲージ <output id="powerText">直前 —</output></label>
-<div id="meter" class="meter" aria-hidden="true"><i></i><b id="last" hidden></b></div>
-<div class="scale"><span>弱い</span><span>強い</span></div>
 <button id="throw" class="throw">長押しして振る</button>
 <p id="help" class="help">ボタンかスペースキーを押して、離すと投げます。</p>
 </div>
@@ -128,14 +154,18 @@ details{font-size:13px;color:var(--dim)}summary{color:#f2d9b9}details ul{padding
 <section class="controls" aria-label="投げ方と対戦">
 <div class="tabs" aria-label="ゲームモード"><button id="match" aria-pressed="true">対CPU</button><button id="practice" aria-pressed="false">練習</button><button id="online" aria-pressed="false" aria-haspopup="dialog">オンライン</button></div>
 <div class="score"><span><strong id="coins">2</strong> <span id="coinLabel">みかんコイン</span></span><span id="opponent">1勝負 1コイン</span></div>
-<div id="betRow" class="bet-row"><label for="bet">レート（コイン）</label><input id="bet" type="number" inputmode="numeric" min="1" max="2" step="1" value="1"><button id="maxBet" type="button">最大</button></div>
 <div class="utility"><details><summary>役とルール</summary>
 <ul><li>強い順にピンゾロ、ほかのゾロ目（6から2）、シゴロ、6の目〜1の目、目なし、ヒフミ、ションベン。</li><li>2個が同じなら、残り1個が目。目なしは3投まで振り直し。</li><li>お椀の外に出たらションベン。判定が難しいときは投数を使わず振り直し。</li><li>対戦は1枚から所持コインまで賭けられます。勝てば賭けた枚数が増え、負ければその枚数が減ります。同じ役は引き分けです。</li>
 <li>ピンゾロで勝つと5倍、ほかのゾロ目は3倍、シゴロは2倍。ヒフミで負けると2倍で、勝ち役の倍率があれば掛け合わせます。</li>
-<li>コインの増減はレート×倍率。支払いは所持コインまでです。</li></ul></details><button id="reset" hidden>2コインで再開</button></div>
+<li>コインの増減はレート×倍率。支払いは所持コインまでです。</li></ul></details></div>
 </section>
 </div>
 
+<dialog id="betDialog" class="shop-dialog bet-dialog" aria-labelledby="betTitle">
+<div class="shop-title"><h2 id="betTitle">レート変更</h2><button id="betClose" class="shop-close" type="button" autofocus>完了</button></div>
+<p id="betBalance" class="shop-note"></p>
+<form id="betForm"><div id="betRow" class="bet-row"><label for="bet">レート（コイン）</label><input id="bet" type="number" inputmode="numeric" min="1" max="2" step="1" value="1"><button id="maxBet" type="button">最大</button></div></form>
+</dialog>
 <dialog id="diceDialog" class="shop-dialog dice-dialog" aria-labelledby="diceTitle">
 <div class="shop-title"><h2 id="diceTitle">サイコロ変更</h2><button id="diceClose" class="shop-close" type="button">閉じる</button></div>
 <fieldset class="trick-field" aria-describedby="trickHint">
@@ -589,7 +619,9 @@ function updateBetFromInput(){selectedBet=normalizeBet(el('bet').value);}
 function refreshBet(){
   const input=el('bet'), enabled=mode==='match'&&state==='idle'&&!activeBet&&progress.coins>0;
   selectedBet=normalizeBet(selectedBet);
-  el('betRow').hidden=mode!=='match';
+  el('betOpen').hidden=mode!=='match';
+  el('betOpen').disabled=!enabled;
+  el('betBalance').textContent='所持コイン '+progress.coins+'枚';
   input.max=progress.coins;
   input.min=progress.coins?1:0;
   input.value=activeBet||selectedBet;
@@ -640,7 +672,8 @@ function ui(){
   el('powerText').textContent=state==='charge'?'パワー調整中':lastPower===null?'直前 —':'直前 '+lastPower+'%';
   el('last').hidden=lastPower===null;
   el('meter').style.setProperty('--last',(lastPower??0)+'%');
-  el('reset').hidden=mode!=='match'||progress.coins>0||busy;
+  el('reset').hidden=mode!=='match';
+  el('reset').disabled=progress.coins>0||state!=='idle'||Boolean(activeBet);
   el('help').textContent=mode==='match'&&progress.coins<1?'コインが足りません。再開するか練習で遊べます。':
     'ボタンかスペースキーを押して、離すと投げます。';
 }
@@ -662,7 +695,7 @@ function gauge(now){
   return 100*(1-Math.abs(1-(phase%2)));
 }
 function begin(input){
-  if(state!=='idle'||shopDialog.open||diceDialog.open||roomDialog.open||(session&&!session.ready)||
+  if(state!=='idle'||shopDialog.open||diceDialog.open||roomDialog.open||betDialog.open||(session&&!session.ready)||
     (mode==='match'&&progress.coins<1)||(mode==='online'&&!onlineTurn()))return false;
   if(mode==='match'&&!activeBet)updateBetFromInput();
   enableAudio();held=input;chargeAt=performance.now();rate=rand(.72,2.3);
@@ -744,6 +777,18 @@ function changeMode(next){
 el('match').onclick=()=>changeMode('match');
 el('practice').onclick=()=>changeMode('practice');
 el('aim').oninput=setAim;
+const betDialog=el('betDialog');
+function closeBet(){
+  updateBetFromInput();
+  betDialog.close();
+  ui();
+}
+el('betOpen').onclick=()=>{
+  if(el('betOpen').disabled)return;
+  refreshBet();betDialog.showModal();
+};
+el('betClose').onclick=closeBet;
+el('betForm').onsubmit=event=>{event.preventDefault();closeBet();};
 el('bet').onchange=()=>{updateBetFromInput();ui();};
 el('maxBet').onclick=()=>{selectedBet=progress.coins;ui();};
 el('reset').onclick=()=>{
