@@ -118,6 +118,11 @@ details{font-size:13px;color:var(--dim)}summary{color:#f2d9b9}details ul{padding
 .stage-actions button[hidden],.stage-info span[hidden]{display:none!important}
 .bet-dialog{width:min(380px,calc(100% - 24px))}
 .bet-dialog input{font-size:16px}
+#board{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#board:active{cursor:grabbing}
+#board:focus-visible{outline-offset:-3px}
+#cameraReset{pointer-events:auto;min-height:30px;padding:3px 7px;border:1px solid #bd8756;border-radius:7px;background:#2d1b14f2;color:var(--cream);font-size:11px;font-weight:700;line-height:1.2}
+@media(max-width:390px){#cameraReset{min-height:26px}}
 @media(max-width:390px){
   .stage-power{padding-inline:4px}.power-caption{font-size:9px}.power-caption output{font-size:9px}
   .stage-actions,.stage-info{bottom:5px}.stage-actions{left:5px}.stage-info{right:5px}
@@ -130,7 +135,7 @@ details{font-size:13px;color:var(--dim)}summary{color:#f2d9b9}details ul{padding
 <header><div><h1><span>みかん居酒屋</span>お椀でチンチロ</h1><p>親のもみちかんと、サイコロ三つで勝負。</p></div><a class="game-home" href="./">ゲーム一覧</a></header>
 <div class="grid">
 <section class="stage" aria-label="サイコロのお椀">
-<div class="scene"><canvas id="board" width="760" height="540" aria-label="3Dのサイコロとお椀"></canvas><div class="stage-top">
+<div class="scene"><canvas id="board" width="760" height="540" tabindex="0" aria-label="3Dのサイコロとお椀。ドラッグまたは矢印キーで視点を変更"></canvas><div class="stage-top">
 <button id="diceOpen" type="button" aria-haspopup="dialog">サイコロ変更</button>
 <div class="stage-power" role="group" aria-label="パワーゲージ">
 <div class="power-caption">パワーゲージ <output id="powerText">直前 —</output></div>
@@ -142,7 +147,7 @@ details{font-size:13px;color:var(--dim)}summary{color:#f2d9b9}details ul{padding
 <button id="betOpen" type="button" aria-haspopup="dialog">レート変更</button>
 <button id="reset" type="button" title="0枚のときに2枚補充できます">コイン補充</button>
 </div>
-<div class="stage-info"><span id="zoom" class="zoom-note" hidden>最後の1個</span><span id="turn">あなたの番</span></div></div>
+<div class="stage-info"><span id="zoom" class="zoom-note" hidden>最後の1個</span><span id="turn">あなたの番</span><button id="cameraReset" type="button" title="ドラッグで視点を変更できます">視点リセット</button></div></div>
 <div class="throw-panel" aria-label="投球操作">
 <label for="aim">投げる方向 <output id="aimLabel" for="aim">中央</output></label>
 <input id="aim" type="range" min="-100" max="100" value="0" aria-label="投げる方向">
@@ -463,14 +468,28 @@ const cv=el('board'), ctx=cv.getContext('2d');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const displayDice=()=>[-1,0,1].map((i)=>({p:V(i*.54,half,-.1+Math.abs(i)*.14),q:normal([i===0?1:0,i*.22,0,i===0?1:.95]),out:false}));
 let camera=0, focal=V(), dice=displayDice(), shownAim=0;
-const eye=V(0,.51,.86), pips={
+const defaultOrbit={yaw:0,pitch:52*Math.PI/180};
+const orbit={...defaultOrbit};
+let cameraDrag=null;
+const pips={
  1:[[0,0]],2:[[-1,-1],[1,1]],3:[[-1,-1],[0,0],[1,1]],
  4:[[-1,-1],[-1,1],[1,-1],[1,1]],5:[[-1,-1],[-1,1],[0,0],[1,-1],[1,1]],
  6:[[-1,-1],[-1,0],[-1,1],[1,-1],[1,0],[1,1]]
 };
-function project([x,y,z]){
-  const k=124*(1+camera*.18);
-  return [380+k*(x-focal[0]*camera*.19),305+k*(z*.51-y*.86-focal[2]*camera*.13)];
+function cameraFrame(){
+  const sin=Math.sin(orbit.pitch),cos=Math.cos(orbit.pitch);
+  const yawSin=Math.sin(orbit.yaw),yawCos=Math.cos(orbit.yaw);
+  const right=V(yawCos,0,-yawSin), toward=V(yawSin,0,yawCos);
+  const eye=V(yawSin*cos,sin,yawCos*cos);
+  const k=Math.min(118*(1+camera*.12),198/(radius*sin));
+  const centerY=285+12*(sin-.8)+k*rimHeight*cos;
+  return {right,toward,eye,k,centerY,sin,cos};
+}
+let frame=cameraFrame();
+function project(p){
+  const {right,toward,k,centerY,sin,cos}=frame;
+  return [380+k*(dot(p,right)-dot(focal,right)*camera*.09),
+    centerY+k*(dot(p,toward)*sin-p[1]*cos-dot(focal,toward)*camera*.06)];
 }
 function path(points){
   ctx.beginPath();
@@ -482,8 +501,8 @@ function oval(x,y,rx,ry,color){
   ctx.fillStyle=color;ctx.fill();
 }
 function ring(r,h){
-  const [x,y]=project(V(0,h,0)), k=124*(1+camera*.18);
-  return [x,y,k*r,k*r*.51];
+  const [x,y]=project(V(0,h,0));
+  return [x,y,frame.k*r,frame.k*r*frame.sin];
 }
 
 const grid = [-half,-core-bevel*.5,-core,core,core+bevel*.5,half];
@@ -504,9 +523,9 @@ function drawDice(group){
   const visible=[];
   for(const d of group)for(const patch of diceMesh){
     const n=rotate(d.q,patch.n);
-    if(dot(n,eye)<.001)continue;
+    if(dot(n,frame.eye)<.001)continue;
     const center=add(d.p,rotate(d.q,patch.center));
-    visible.push({d,patch,n,depth:dot(center,eye)});
+    visible.push({d,patch,n,depth:dot(center,frame.eye)});
   }
   visible.sort((a,b)=>a.depth-b.depth);
   for(const {d,patch,n} of visible){
@@ -554,6 +573,7 @@ function ceramic(x,y,rx,ry,finish){
   ctx.restore();
 }
 function render(){
+  frame=cameraFrame();
   const table=ctx.createLinearGradient(0,0,0,540);
   table.addColorStop(0,'#532a1b');table.addColorStop(.56,'#855033');table.addColorStop(1,'#3b2118');
   ctx.fillStyle=table;ctx.fillRect(0,0,760,540);
@@ -567,7 +587,7 @@ function render(){
   glow.addColorStop(0,'#ffc3754a');glow.addColorStop(1,'#00000020');
   ctx.fillStyle=glow;ctx.fillRect(0,0,760,540);
   const [x,y,rx,ry]=ring(radius,rimHeight);
-  drawDice(dice.filter(d=>d.out&&d.p[2]<0));
+  drawDice(dice.filter(d=>d.out&&dot(d.p,frame.toward)<0));
   const finish=palette.bowl[progress.equipped.bowl];
   ceramic(x,y,rx,ry,finish);
   oval(x,y,rx+4,ry+3,finish.edge);
@@ -605,7 +625,7 @@ function render(){
   ctx.restore();
   ctx.lineWidth=3;ctx.strokeStyle=finish.rim;
   ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,.07,Math.PI-.07);ctx.stroke();
-  drawDice(dice.filter(d=>d.out&&d.p[2]>=0));
+  drawDice(dice.filter(d=>d.out&&dot(d.p,frame.toward)>=0));
 }
 let state='idle', mode='match', side='player', chargeAt=0, rate=1, held=null;
 let tries={player:0,house:0}, picks={player:null,house:null}, lastPower=null;
@@ -906,6 +926,30 @@ document.querySelectorAll('[data-shop-type]').forEach(tab=>tab.onclick=()=>{
   refreshShop();
 });
 
+function turnView(dx,dy){
+  orbit.yaw=(orbit.yaw-dx*.012)%(2*Math.PI);
+  orbit.pitch=clamp(orbit.pitch-dy*.009,32*Math.PI/180,82*Math.PI/180);
+}
+cv.addEventListener('pointerdown',event=>{
+  if(event.button!==0||cameraDrag)return;
+  event.preventDefault();
+  cv.setPointerCapture(event.pointerId);
+  cameraDrag={id:event.pointerId,x:event.clientX,y:event.clientY};
+});
+cv.addEventListener('pointermove',event=>{
+  if(cameraDrag?.id!==event.pointerId)return;
+  turnView(event.clientX-cameraDrag.x,event.clientY-cameraDrag.y);
+  cameraDrag.x=event.clientX;cameraDrag.y=event.clientY;
+});
+for(const type of ['pointerup','pointercancel','lostpointercapture']){
+  cv.addEventListener(type,event=>{if(cameraDrag?.id===event.pointerId)cameraDrag=null;});
+}
+cv.addEventListener('keydown',event=>{
+  const shift={ArrowLeft:[-12,0],ArrowRight:[12,0],ArrowUp:[0,-12],ArrowDown:[0,12]}[event.key];
+  if(!shift)return;
+  event.preventDefault();turnView(...shift);
+});
+el('cameraReset').onclick=()=>{Object.assign(orbit,defaultOrbit);camera=0;};
 const button=el('throw');
 for(const type of ['contextmenu','selectstart']){
   button.addEventListener(type,event=>event.preventDefault());
@@ -938,7 +982,7 @@ function tick(now){
     while(accumulator>=dt){clock+=dt;const hit=advance(dice);if(hit)clickSound(hit);accumulator-=dt;}
     const moving=dice.filter(d=>!d.out&&d.quiet<.23);
     if(clock>.85&&moving.length===1&&!dice.some(d=>d.out)){
-      target=1;focal=moving[0].p;
+      target=cameraDrag?0:1;focal=moving[0].p;
     }
     if(rollFinished(dice,clock)){
       if(mode==='online'){state='waiting';ui();}else finish(adjudicate(dice));
